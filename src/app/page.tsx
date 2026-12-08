@@ -4,6 +4,7 @@ import KanbanBoard from "./components/KanbanBoard";
 import { ThemeToggle } from "@/components/theme";
 import { signOut } from "./auth-actions";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
@@ -57,6 +58,7 @@ export default async function Home() {
           </div>
           <div className="flex items-center gap-4">
             <ThemeToggle />
+            <Link href="/account/password" className="text-sm text-gray-600 hover:text-blue-600 dark:text-gray-300">Change password</Link>
             <form action={signOut}>
               <button type="submit" className="text-sm text-gray-600 hover:text-blue-600 dark:text-gray-300">Sign out</button>
             </form>
