@@ -1,6 +1,7 @@
 // Session refresh and page redirects come from the package: signed-out users
 // go to /login, signed-in users leave /login, /signup and /forgot-password,
-// and /auth/* and /reset-password stay open for email links.
+// /auth/* stays open for email links, and signed-in users reach
+// /reset-password only right after a recovery or invite link.
 import { createAuthProxy } from "@rhino-automotive-glass/auth-ui/server";
 
 export const proxy = createAuthProxy({
