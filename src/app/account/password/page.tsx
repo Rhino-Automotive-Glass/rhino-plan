@@ -16,7 +16,7 @@ export default function ChangePasswordPage() {
     <div className="min-h-screen bg-background">
       <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <div className="mx-auto max-w-sm space-y-6 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-          <h1 className="text-2xl font-bold text-slate-900">Change password</h1>
+          <h1 className="text-2xl font-bold text-slate-900">Cambiar contraseña</h1>
           <ChangePasswordForm
             supabase={supabase}
             minLength={MIN_PASSWORD_LENGTH}
@@ -26,7 +26,7 @@ export default function ChangePasswordPage() {
             href="/"
             className="block text-center text-sm font-medium text-blue-600 hover:text-blue-500"
           >
-            Back to the board
+            Volver al tablero
           </Link>
         </div>
       </main>

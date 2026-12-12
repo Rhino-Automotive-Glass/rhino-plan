@@ -12,7 +12,7 @@ export default function AuthRootLayout({
       backgroundImage="/parabrisas-medallones-van-camioneta-autobuses.webp"
       backgroundAlt="Rhino Automotive Glass"
       title="Rhino Plan"
-      subtitle="Kanban Board"
+      subtitle="Tablero Kanban"
     >
       {children}
     </AuthLayout>
