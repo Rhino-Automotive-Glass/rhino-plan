@@ -47,10 +47,32 @@ function calcPosition(above: Task | undefined, below: Task | undefined): number 
   return 1024;
 }
 
-export default function KanbanBoard({ initialTasks }: { initialTasks: Task[] }) {
+// Put a task back where it was after the server refused a change
+function restoreTask(
+  columns: Record<ColumnId, Task[]>,
+  task: Task
+): Record<ColumnId, Task[]> {
+  const others = Object.values(columns)
+    .flat()
+    .filter((t) => t.id !== task.id);
+  return groupByColumn([...others, task]);
+}
+
+interface KanbanBoardProps {
+  initialTasks: Task[];
+  canCreate: boolean;
+  canEdit: boolean;
+}
+
+export default function KanbanBoard({
+  initialTasks,
+  canCreate,
+  canEdit,
+}: KanbanBoardProps) {
   const dndId = useId();
   const [columns, setColumns] = useState(() => groupByColumn(initialTasks));
   const [activeTask, setActiveTask] = useState<Task | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
@@ -105,6 +127,7 @@ export default function KanbanBoard({ initialTasks }: { initialTasks: Task[] }) 
 
   async function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;
+    const originalTask = activeTask; // as it was when the drag started
     setActiveTask(null);
 
     if (!over) return;
@@ -141,14 +164,18 @@ export default function KanbanBoard({ initialTasks }: { initialTasks: Task[] }) 
       ),
     }));
 
-    // Persist to server (fire-and-forget)
+    setError(null);
     const result = await moveTask(activeId, col, newPosition);
     if (result.error) {
-      console.error("Failed to persist move:", result.error);
+      if (originalTask) setColumns((prev) => restoreTask(prev, originalTask));
+      setError(`The task was not moved: ${result.error}`);
     }
   }
 
-  async function handleDeleteTask(taskId: string) {
+  async function handleDeleteTask(task: Task) {
+    const taskId = task.id;
+    setError(null);
+
     // Optimistically remove from UI
     setColumns((prev) => {
       const updated = { ...prev };
@@ -160,7 +187,8 @@ export default function KanbanBoard({ initialTasks }: { initialTasks: Task[] }) 
 
     const result = await deleteTask(taskId);
     if (result.error) {
-      console.error("Failed to delete task:", result.error);
+      setColumns((prev) => restoreTask(prev, task));
+      setError(`The task was not deleted: ${result.error}`);
     }
   }
 
@@ -174,9 +202,13 @@ export default function KanbanBoard({ initialTasks }: { initialTasks: Task[] }) 
   return (
     <div className="flex flex-col gap-6">
       {/* New task form */}
-      <div className="card p-6 md:p-8">
-        <NewTaskForm onTaskCreated={handleTaskCreated} />
-      </div>
+      {canCreate && (
+        <div className="card p-6 md:p-8">
+          <NewTaskForm onTaskCreated={handleTaskCreated} />
+        </div>
+      )}
+
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 
       {/* Board */}
       <DndContext
@@ -193,6 +225,7 @@ export default function KanbanBoard({ initialTasks }: { initialTasks: Task[] }) 
               key={col.id}
               columnId={col.id}
               tasks={columns[col.id]}
+              canEdit={canEdit}
               onDeleteTask={handleDeleteTask}
             />
           ))}
@@ -200,7 +233,7 @@ export default function KanbanBoard({ initialTasks }: { initialTasks: Task[] }) 
 
         {/* Drag overlay for smooth visual feedback */}
         <DragOverlay>
-          {activeTask ? <TaskCard task={activeTask} /> : null}
+          {activeTask ? <TaskCard task={activeTask} canEdit={canEdit} /> : null}
         </DragOverlay>
       </DndContext>
     </div>

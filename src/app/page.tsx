@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
-import type { Task } from "@/types";
+import { getPlanPermissions, toBoardTask } from "@/lib/auth/permissions";
+import type { TaskRow } from "@/types";
 import KanbanBoard from "./components/KanbanBoard";
 import { ThemeToggle } from "@/components/theme";
 import { signOut } from "./auth-actions";
@@ -13,12 +14,12 @@ export default async function Home() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: level, error: roleError } = await supabase.rpc("current_user_hierarchy_level");
-  if (roleError || typeof level !== "number" || level < 10) {
+  const permissions = await getPlanPermissions(supabase);
+  if (!permissions.canView) {
     return (
       <main className="min-h-screen flex flex-col items-center justify-center gap-4 px-6 text-center">
         <h1 className="text-2xl font-semibold">Access pending</h1>
-        <p>Your account needs a Rhino role before it can access tasks.</p>
+        <p>Your account needs access to Rhino Plan before it can see tasks.</p>
         <form action={signOut}>
           <button type="submit" className="btn btn-primary btn-md">Sign out</button>
         </form>
@@ -70,10 +71,18 @@ export default async function Home() {
         <div className="mb-6">
           <h2 className="text-2xl font-semibold text-gray-900 dark:text-white">Board</h2>
           <p className="mt-1 text-gray-600 dark:text-gray-400">
-            Drag and drop tasks between columns to update their status.
+            {permissions.canEdit
+              ? "Drag and drop tasks between columns to update their status."
+              : "You can view this board. Ask a super admin for access to work on it."}
           </p>
         </div>
-        <KanbanBoard initialTasks={(tasks as Task[]) ?? []} />
+        <KanbanBoard
+          initialTasks={((tasks as TaskRow[]) ?? []).map((task) =>
+            toBoardTask(task, permissions, user.id)
+          )}
+          canCreate={permissions.canCreate}
+          canEdit={permissions.canEdit}
+        />
       </main>
 
       <footer className="border-t border-gray-200 dark:border-gray-700 mt-auto">

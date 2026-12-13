@@ -10,7 +10,15 @@ export interface Task {
   origin_sheet_code: string | null;
   due_date: string | null;
   created_at: string;
+  /** Whether the signed-in user may delete this task. */
+  can_delete: boolean;
 }
+
+/** A row of public.tasks. */
+export type TaskRow = Omit<Task, "can_delete"> & {
+  /** Only used to let people delete the tasks they added. */
+  created_by?: string | null;
+};
 
 export interface OriginSheet {
   id: string;
