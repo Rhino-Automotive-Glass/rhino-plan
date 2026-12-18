@@ -79,9 +79,10 @@ END $$;
 -- 2. Who added a task -------------------------------------------------------
 
 -- Only used by the delete rule. Tasks from before this migration keep NULL, so
--- only plan.delete.tasks can remove them.
+-- only plan.delete.tasks can remove them. IF NOT EXISTS: the rollback below
+-- keeps the column, so this migration can run again after it.
 ALTER TABLE public.tasks
-  ADD COLUMN created_by uuid REFERENCES auth.users(id) ON DELETE SET NULL;
+  ADD COLUMN IF NOT EXISTS created_by uuid REFERENCES auth.users(id) ON DELETE SET NULL;
 ALTER TABLE public.tasks ALTER COLUMN created_by SET DEFAULT auth.uid();
 COMMENT ON COLUMN public.tasks.created_by IS
   'Only used to let people delete the tasks they added. Set by the database; app users cannot write it.';
