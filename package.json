@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --test 'src/**/*.test.ts'",
+    "test:db": "bash tests/db/run.sh",
+    "test:e2e": "bash tests/db/run.sh --load && playwright test"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -21,6 +24,7 @@
     "server-only": "0.0.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

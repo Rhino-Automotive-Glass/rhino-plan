@@ -19,6 +19,7 @@ import { moveTask, deleteTask } from "@/app/actions";
 import Column from "./Column";
 import TaskCard from "./TaskCard";
 import NewTaskForm from "./NewTaskForm";
+import TaskDialog from "./TaskDialog";
 
 // Group tasks by column, preserving order
 function groupByColumn(tasks: Task[]): Record<ColumnId, Task[]> {
@@ -47,7 +48,7 @@ function calcPosition(above: Task | undefined, below: Task | undefined): number 
   return 1024;
 }
 
-// Put a task back where it was after the server refused a change
+// Put a task where it belongs: back after the server refused a change, or as saved
 function restoreTask(
   columns: Record<ColumnId, Task[]>,
   task: Task
@@ -62,17 +63,25 @@ interface KanbanBoardProps {
   initialTasks: Task[];
   canCreate: boolean;
   canEdit: boolean;
+  /** Link tasks to origin sheets: plan.view.origin_links and plan.edit.origin_links. */
+  canEditOriginLinks: boolean;
 }
 
 export default function KanbanBoard({
   initialTasks,
   canCreate,
   canEdit,
+  canEditOriginLinks,
 }: KanbanBoardProps) {
   const dndId = useId();
   const [columns, setColumns] = useState(() => groupByColumn(initialTasks));
   const [activeTask, setActiveTask] = useState<Task | null>(null);
+  const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const openTask = openTaskId
+    ? Object.values(columns).flat().find((t) => t.id === openTaskId)
+    : undefined;
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
@@ -192,6 +201,11 @@ export default function KanbanBoard({
     }
   }
 
+  function handleTaskSaved(task: Task) {
+    setOpenTaskId(null);
+    setColumns((prev) => restoreTask(prev, task));
+  }
+
   function handleTaskCreated(task: Task) {
     setColumns((prev) => ({
       ...prev,
@@ -204,7 +218,7 @@ export default function KanbanBoard({
       {/* New task form */}
       {canCreate && (
         <div className="card p-6 md:p-8">
-          <NewTaskForm onTaskCreated={handleTaskCreated} />
+          <NewTaskForm onTaskCreated={handleTaskCreated} canEditOriginLinks={canEditOriginLinks} />
         </div>
       )}
 
@@ -226,6 +240,7 @@ export default function KanbanBoard({
               columnId={col.id}
               tasks={columns[col.id]}
               canEdit={canEdit}
+              onOpenTask={(task) => setOpenTaskId(task.id)}
               onDeleteTask={handleDeleteTask}
             />
           ))}
@@ -236,6 +251,25 @@ export default function KanbanBoard({
           {activeTask ? <TaskCard task={activeTask} canEdit={canEdit} /> : null}
         </DragOverlay>
       </DndContext>
+
+      {openTask && (
+        <TaskDialog
+          key={openTask.id}
+          task={openTask}
+          canEdit={canEdit}
+          canEditOriginLink={canEditOriginLinks}
+          onClose={() => setOpenTaskId(null)}
+          onSaved={handleTaskSaved}
+          onDelete={
+            openTask.can_delete
+              ? (task) => {
+                  setOpenTaskId(null);
+                  void handleDeleteTask(task);
+                }
+              : undefined
+          }
+        />
+      )}
     </div>
   );
 }

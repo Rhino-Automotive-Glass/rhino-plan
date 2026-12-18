@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useId } from "react";
 import { searchOriginSheets } from "@/app/actions";
 import type { OriginSheet } from "@/types";
 
@@ -13,6 +13,8 @@ export default function OriginSheetSearch({
   onSelect,
   selected,
 }: OriginSheetSearchProps) {
+  // The new-task form and the task dialog can both show a search.
+  const inputId = useId();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<OriginSheet[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -103,14 +105,14 @@ export default function OriginSheetSearch({
   return (
     <div ref={containerRef} className="relative flex flex-col gap-1">
       <label
-        htmlFor="origin-sheet-search"
+        htmlFor={inputId}
         className="text-xs font-medium text-gray-600 dark:text-gray-400"
       >
         Hoja de origen
       </label>
       <div className="relative">
         <input
-          id="origin-sheet-search"
+          id={inputId}
           type="text"
           value={query}
           onChange={(e) => handleInputChange(e.target.value)}

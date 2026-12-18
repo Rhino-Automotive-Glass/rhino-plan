@@ -1,5 +1,6 @@
 -- Production is the source of truth. This file mirrors public.tasks as inspected on 2026-09-23,
--- plus supabase-migration-task-permissions.sql (which also changes role grants; not repeated here).
+-- plus supabase-migration-task-permissions.sql (which also changes role grants; not repeated here)
+-- and supabase-migration-origin-links.sql.
 -- Rhino-Plan: Kanban board tasks table
 -- Run this in your Supabase SQL Editor (Dashboard → SQL Editor → New Query)
 
@@ -75,3 +76,33 @@ create policy "Plan delete permission, or own tasks, can be deleted"
       and (select public.user_has_permission('plan', 'create', 'tasks'))
     )
   );
+
+-- Only plan.edit.origin_links sets, changes or removes a task's origin sheet.
+-- A linked task keeps Rhino Origin from deleting the sheet, on purpose.
+create or replace function public.guard_task_origin_link() returns trigger
+  language plpgsql
+  set search_path = ''
+as $$
+begin
+  if auth.uid() is null or pg_trigger_depth() > 1 then
+    return new;
+  end if;
+
+  if (tg_op = 'INSERT' and (new.origin_sheet_id is not null or new.origin_sheet_code is not null))
+     or (tg_op = 'UPDATE' and (new.origin_sheet_id is distinct from old.origin_sheet_id
+                               or new.origin_sheet_code is distinct from old.origin_sheet_code)) then
+    if not public.user_has_permission('plan', 'edit', 'origin_links') then
+      raise exception 'Changing the origin sheet of a task needs plan.edit.origin_links'
+        using errcode = '42501';
+    end if;
+  end if;
+
+  return new;
+end $$;
+
+revoke all on function public.guard_task_origin_link() from public, anon, authenticated;
+
+drop trigger if exists guard_task_origin_link on public.tasks;
+create trigger guard_task_origin_link
+  before insert or update on public.tasks
+  for each row execute function public.guard_task_origin_link();

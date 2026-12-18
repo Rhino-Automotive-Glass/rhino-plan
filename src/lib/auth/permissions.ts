@@ -10,14 +10,38 @@ export interface PlanPermissions {
   canEdit: boolean;
   /** Delete any task (plan.delete.tasks). */
   canDeleteAny: boolean;
+  /** See which origin sheet a task comes from (plan.view.origin_links). */
+  canViewOriginLinks: boolean;
+  /** Link a task to an origin sheet, change the link or remove it (plan.edit.origin_links). */
+  canEditOriginLinks: boolean;
 }
 
-const NO_PLAN_PERMISSIONS: PlanPermissions = {
+export const NO_PLAN_PERMISSIONS: PlanPermissions = {
   canView: false,
   canCreate: false,
   canEdit: false,
   canDeleteAny: false,
+  canViewOriginLinks: false,
+  canEditOriginLinks: false,
 };
+
+type PermissionRow = { app: string; action: string; resource: string | null };
+
+/** The Plan part of what get_my_permissions returns. */
+export function toPlanPermissions(rows: PermissionRow[]): PlanPermissions {
+  const granted = new Set(
+    rows.filter(({ app }) => app === "plan").map(({ action, resource }) => `${action}.${resource}`)
+  );
+
+  return {
+    canView: granted.has("view.tasks"),
+    canCreate: granted.has("create.tasks"),
+    canEdit: granted.has("edit.tasks"),
+    canDeleteAny: granted.has("delete.tasks"),
+    canViewOriginLinks: granted.has("view.origin_links"),
+    canEditOriginLinks: granted.has("edit.origin_links"),
+  };
+}
 
 // Role grants and per-user overrides are managed in Rhino Access. The database
 // returns the result of both, with a per-user denial winning. Any failure means
@@ -32,21 +56,13 @@ export async function getPlanPermissions(
     return NO_PLAN_PERMISSIONS;
   }
 
-  const granted = new Set(
-    (data as { app: string; action: string; resource: string | null }[])
-      .filter(({ app, resource }) => app === "plan" && resource === "tasks")
-      .map(({ action }) => action)
-  );
-
-  return {
-    canView: granted.has("view"),
-    canCreate: granted.has("create"),
-    canEdit: granted.has("edit"),
-    canDeleteAny: granted.has("delete"),
-  };
+  return toPlanPermissions(data as PermissionRow[]);
 }
 
-/** What the board needs: who created a task stays on the server. */
+/**
+ * What the board may show: who created a task stays on the server, and the
+ * origin sheet only goes to people who may see it.
+ */
 export function toBoardTask(
   { created_by, ...task }: TaskRow,
   permissions: PlanPermissions,
@@ -54,6 +70,7 @@ export function toBoardTask(
 ): Task {
   return {
     ...task,
+    ...(permissions.canViewOriginLinks ? {} : { origin_sheet_id: null, origin_sheet_code: null }),
     can_delete:
       permissions.canDeleteAny ||
       (permissions.canCreate && created_by === userId),
