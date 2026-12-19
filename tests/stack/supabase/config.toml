@@ -1,0 +1,40 @@
+# Throwaway local database for this repo's tests. Started by tests/db/run.sh.
+# Its own project id and ports, so it never collides with another local stack.
+project_id = "rhino-plan-test"
+
+[api]
+enabled = true
+port = 59431
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 59432
+shadow_port = 59430
+major_version = 17
+
+[db.pooler]
+enabled = false
+port = 59439
+
+[studio]
+enabled = false
+port = 59433
+
+[local_smtp]
+enabled = false
+port = 59434
+
+[analytics]
+enabled = false
+port = 59437
+
+[auth]
+enabled = true
+site_url = "http://localhost:3200"
+minimum_password_length = 6
+
+[auth.rate_limit]
+sign_in_sign_ups = 1000
+token_refresh = 1000

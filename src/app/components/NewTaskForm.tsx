@@ -8,9 +8,10 @@ import OriginSheetSearch from "./OriginSheetSearch";
 
 interface NewTaskFormProps {
   onTaskCreated: (task: Task) => void;
+  canEditOriginLinks: boolean;
 }
 
-export default function NewTaskForm({ onTaskCreated }: NewTaskFormProps) {
+export default function NewTaskForm({ onTaskCreated, canEditOriginLinks }: NewTaskFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -19,17 +20,15 @@ export default function NewTaskForm({ onTaskCreated }: NewTaskFormProps) {
   function handleSubmit(formData: FormData) {
     setError(null);
 
-    if (selectedSheet) {
-      formData.set("origin_sheet_id", selectedSheet.id);
-      formData.set("origin_sheet_code", selectedSheet.rhino_code ?? "");
-    }
+    // The server reads the sheet's code itself.
+    if (selectedSheet) formData.set("origin_sheet_id", selectedSheet.id);
 
     startTransition(async () => {
       const result = await createTask(formData);
       if (result.error) {
         setError(result.error);
       } else if (result.task) {
-        onTaskCreated(result.task as Task);
+        onTaskCreated(result.task);
         formRef.current?.reset();
         setSelectedSheet(null);
       }
@@ -53,10 +52,12 @@ export default function NewTaskForm({ onTaskCreated }: NewTaskFormProps) {
       </div>
 
       {/* Origin sheet search — between title and description */}
-      <OriginSheetSearch
-        selected={selectedSheet}
-        onSelect={setSelectedSheet}
-      />
+      {canEditOriginLinks && (
+        <OriginSheetSearch
+          selected={selectedSheet}
+          onSelect={setSelectedSheet}
+        />
+      )}
 
       <div className="flex flex-col gap-1">
         <label htmlFor="description" className="text-xs font-medium text-gray-600 dark:text-gray-400">

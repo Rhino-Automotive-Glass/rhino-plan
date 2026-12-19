@@ -2,26 +2,15 @@
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { formatDueDate, getUrgency, type Urgency } from "@/lib/due-date";
 import type { Task } from "@/types";
 
 interface TaskCardProps {
   task: Task;
   canEdit: boolean;
+  /** Opens the whole task. Not given to the copy that follows the pointer while dragging. */
+  onOpen?: (task: Task) => void;
   onDelete?: (task: Task) => void;
-}
-
-type Urgency = "overdue" | "soon" | "normal";
-
-function getUrgency(dueDate: string | null): Urgency {
-  if (!dueDate) return "normal";
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const due = new Date(dueDate + "T00:00:00");
-  const diffMs = due.getTime() - today.getTime();
-  const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-  if (diffDays <= 0) return "overdue";
-  if (diffDays <= 2) return "soon";
-  return "normal";
 }
 
 const urgencyStyles: Record<Urgency, string> = {
@@ -33,17 +22,8 @@ const urgencyStyles: Record<Urgency, string> = {
     "border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800",
 };
 
-function formatDueDate(dueDate: string): string {
-  const date = new Date(dueDate + "T00:00:00");
-  return date.toLocaleDateString("es-MX", {
-    day: "numeric",
-    month: "short",
-  });
-}
-
-export default function TaskCard({ task, canEdit, onDelete }: TaskCardProps) {
+export default function TaskCard({ task, canEdit, onOpen, onDelete }: TaskCardProps) {
   const {
-    attributes,
     listeners,
     setNodeRef,
     setActivatorNodeRef,
@@ -63,7 +43,6 @@ export default function TaskCard({ task, canEdit, onDelete }: TaskCardProps) {
     <div
       ref={setNodeRef}
       style={style}
-      {...(canEdit ? attributes : {})}
       className={`group relative rounded-lg border p-3 shadow-sm
         hover:shadow-md transition-shadow
         ${urgencyStyles[urgency]}
@@ -75,9 +54,22 @@ export default function TaskCard({ task, canEdit, onDelete }: TaskCardProps) {
         {...listeners}
         className={canEdit ? "cursor-grab active:cursor-grabbing" : ""}
       >
-        <p className="font-medium text-sm text-gray-900 dark:text-white leading-snug pr-6">
-          {task.title}
-        </p>
+        {onOpen ? (
+          // Pointer drags start only after 5 px, so a click still opens the task.
+          // Without a pointer, the dialog's Column field moves it.
+          <button
+            type="button"
+            onClick={() => onOpen(task)}
+            className="block w-full pr-6 text-left font-medium text-sm text-gray-900 dark:text-white leading-snug
+              hover:underline focus-visible:outline-2 focus-visible:outline-blue-500 rounded"
+          >
+            {task.title}
+          </button>
+        ) : (
+          <p className="font-medium text-sm text-gray-900 dark:text-white leading-snug pr-6">
+            {task.title}
+          </p>
+        )}
         {task.origin_sheet_code && (
           <span className="mt-1 inline-block rounded bg-teal-100 dark:bg-teal-900/40 px-1.5 py-0.5 text-xs font-medium text-teal-700 dark:text-teal-300">
             {task.origin_sheet_code}
@@ -116,9 +108,9 @@ export default function TaskCard({ task, canEdit, onDelete }: TaskCardProps) {
           type="button"
           onClick={() => onDelete(task)}
           className="absolute top-2 right-2 rounded p-1 text-gray-300 dark:text-gray-500
-            opacity-0 group-hover:opacity-100 hover:bg-red-50 dark:hover:bg-red-900/30 hover:text-red-500 dark:hover:text-red-400
+            opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-red-50 dark:hover:bg-red-900/30 hover:text-red-500 dark:hover:text-red-400
             transition-all"
-          aria-label="Delete task"
+          aria-label={`Delete ${task.title}`}
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"

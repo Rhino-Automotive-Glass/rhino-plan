@@ -72,7 +72,7 @@ export default async function Home() {
           <h2 className="text-2xl font-semibold text-gray-900 dark:text-white">Board</h2>
           <p className="mt-1 text-gray-600 dark:text-gray-400">
             {permissions.canEdit
-              ? "Drag and drop tasks between columns to update their status."
+              ? "Drag tasks between columns to update their status, or open one to edit it."
               : "You can view this board. Ask a super admin for access to work on it."}
           </p>
         </div>
@@ -82,6 +82,7 @@ export default async function Home() {
           )}
           canCreate={permissions.canCreate}
           canEdit={permissions.canEdit}
+          canEditOriginLinks={permissions.canViewOriginLinks && permissions.canEditOriginLinks}
         />
       </main>
 
