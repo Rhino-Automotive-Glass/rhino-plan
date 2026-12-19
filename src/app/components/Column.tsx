@@ -12,10 +12,11 @@ import TaskCard from "./TaskCard";
 interface ColumnProps {
   columnId: ColumnId;
   tasks: Task[];
-  onDeleteTask?: (taskId: string) => void;
+  canEdit: boolean;
+  onDeleteTask: (task: Task) => void;
 }
 
-export default function Column({ columnId, tasks, onDeleteTask }: ColumnProps) {
+export default function Column({ columnId, tasks, canEdit, onDeleteTask }: ColumnProps) {
   const columnMeta = COLUMNS.find((c) => c.id === columnId)!;
 
   const { setNodeRef, isOver } = useDroppable({ id: columnId });
@@ -45,7 +46,12 @@ export default function Column({ columnId, tasks, onDeleteTask }: ColumnProps) {
           strategy={verticalListSortingStrategy}
         >
           {tasks.map((task) => (
-            <TaskCard key={task.id} task={task} onDelete={onDeleteTask} />
+            <TaskCard
+              key={task.id}
+              task={task}
+              canEdit={canEdit}
+              onDelete={task.can_delete ? onDeleteTask : undefined}
+            />
           ))}
         </SortableContext>
       </div>

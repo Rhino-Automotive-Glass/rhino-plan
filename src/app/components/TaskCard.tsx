@@ -6,7 +6,8 @@ import type { Task } from "@/types";
 
 interface TaskCardProps {
   task: Task;
-  onDelete?: (taskId: string) => void;
+  canEdit: boolean;
+  onDelete?: (task: Task) => void;
 }
 
 type Urgency = "overdue" | "soon" | "normal";
@@ -40,7 +41,7 @@ function formatDueDate(dueDate: string): string {
   });
 }
 
-export default function TaskCard({ task, onDelete }: TaskCardProps) {
+export default function TaskCard({ task, canEdit, onDelete }: TaskCardProps) {
   const {
     attributes,
     listeners,
@@ -49,7 +50,7 @@ export default function TaskCard({ task, onDelete }: TaskCardProps) {
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: task.id, data: { task } });
+  } = useSortable({ id: task.id, data: { task }, disabled: !canEdit });
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -62,14 +63,18 @@ export default function TaskCard({ task, onDelete }: TaskCardProps) {
     <div
       ref={setNodeRef}
       style={style}
-      {...attributes}
+      {...(canEdit ? attributes : {})}
       className={`group relative rounded-lg border p-3 shadow-sm
         hover:shadow-md transition-shadow
         ${urgencyStyles[urgency]}
         ${isDragging ? "opacity-50 shadow-lg ring-2 ring-blue-400" : ""}`}
     >
       {/* Drag handle — entire card body */}
-      <div ref={setActivatorNodeRef} {...listeners} className="cursor-grab active:cursor-grabbing">
+      <div
+        ref={setActivatorNodeRef}
+        {...listeners}
+        className={canEdit ? "cursor-grab active:cursor-grabbing" : ""}
+      >
         <p className="font-medium text-sm text-gray-900 dark:text-white leading-snug pr-6">
           {task.title}
         </p>
@@ -109,7 +114,7 @@ export default function TaskCard({ task, onDelete }: TaskCardProps) {
       {onDelete && (
         <button
           type="button"
-          onClick={() => onDelete(task.id)}
+          onClick={() => onDelete(task)}
           className="absolute top-2 right-2 rounded p-1 text-gray-300 dark:text-gray-500
             opacity-0 group-hover:opacity-100 hover:bg-red-50 dark:hover:bg-red-900/30 hover:text-red-500 dark:hover:text-red-400
             transition-all"

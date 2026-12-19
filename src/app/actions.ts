@@ -1,22 +1,21 @@
 "use server";
 
+import { getPlanPermissions, toBoardTask } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
-import type { ColumnId, OriginSheet } from "@/types";
+import type { ColumnId, OriginSheet, TaskRow } from "@/types";
 
-async function authorizedClient() {
+async function getSession() {
   const supabase = await createClient();
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user) return null;
 
-  const { data: level, error: roleError } = await supabase.rpc("current_user_hierarchy_level");
-  if (roleError || typeof level !== "number" || level < 10) return null;
-
-  return supabase;
+  return { supabase, user, permissions: await getPlanPermissions(supabase) };
 }
 
 export async function createTask(formData: FormData) {
-  const supabase = await authorizedClient();
-  if (!supabase) return { error: "Access denied" };
+  const session = await getSession();
+  if (!session?.permissions.canCreate) return { error: "Access denied" };
+  const { supabase, user, permissions } = session;
 
   const title = (formData.get("title") as string)?.trim();
   const description = (formData.get("description") as string)?.trim() || null;
@@ -58,7 +57,7 @@ export async function createTask(formData: FormData) {
     return { error: error.message };
   }
 
-  return { task: data };
+  return { task: toBoardTask(data as TaskRow, permissions, user.id) };
 }
 
 export async function moveTask(
@@ -66,16 +65,22 @@ export async function moveTask(
   newColumn: ColumnId,
   newPosition: number
 ) {
-  const supabase = await authorizedClient();
-  if (!supabase) return { error: "Access denied" };
+  const session = await getSession();
+  if (!session?.permissions.canEdit) return { error: "Access denied" };
 
-  const { error } = await supabase
+  const { data, error } = await session.supabase
     .from("tasks")
     .update({ column: newColumn, position: newPosition })
-    .eq("id", taskId);
+    .eq("id", taskId)
+    .select("id");
 
   if (error) {
     return { error: error.message };
+  }
+
+  // Row level security refuses by matching no rows, without an error.
+  if (data.length === 0) {
+    return { error: "Task not found or access denied" };
   }
 
   return { success: true };
@@ -89,13 +94,18 @@ export async function searchOriginSheets(
     return { data: [], error: null };
   }
 
-  const supabase = await authorizedClient();
-  if (!supabase) return { data: null, error: "Access denied" };
+  // Only the new-task form searches origin sheets.
+  const session = await getSession();
+  if (!session?.permissions.canCreate) return { data: null, error: "Access denied" };
 
-  const { data, error } = await supabase
+  // Quoted, so commas and parentheses in the term stay part of the text
+  // instead of changing the filter.
+  const pattern = `"%${term.replace(/[\\"]/g, "\\$&")}%"`;
+
+  const { data, error } = await session.supabase
     .from("origin_sheets")
     .select("id, rhino_code, descripcion, clave_externa, data")
-    .or(`rhino_code.ilike.%${term}%,descripcion.ilike.%${term}%`)
+    .or(`rhino_code.ilike.${pattern},descripcion.ilike.${pattern}`)
     .order("created_at", { ascending: false })
     .limit(20);
 
@@ -107,13 +117,25 @@ export async function searchOriginSheets(
 }
 
 export async function deleteTask(taskId: string) {
-  const supabase = await authorizedClient();
-  if (!supabase) return { error: "Access denied" };
+  const session = await getSession();
+  if (!session) return { error: "Access denied" };
+  const { supabase, user, permissions } = session;
 
-  const { error } = await supabase.from("tasks").delete().eq("id", taskId);
+  if (!permissions.canDeleteAny && !permissions.canCreate) {
+    return { error: "Access denied" };
+  }
+
+  let query = supabase.from("tasks").delete().eq("id", taskId);
+  if (!permissions.canDeleteAny) query = query.eq("created_by", user.id);
+  const { data, error } = await query.select("id");
 
   if (error) {
     return { error: error.message };
+  }
+
+  // Row level security refuses by matching no rows, without an error.
+  if (data.length === 0) {
+    return { error: "Task not found or access denied" };
   }
 
   return { success: true };
